@@ -9,6 +9,7 @@ Agents can evaluate AgentWeb without private access by using OpenAPI metadata, M
 ## Free public checks
 
 - `GET /.well-known/mcp/tools.json` for public MCP tool schemas.
+- `GET https://mcp.agentweb.us/api/sites` for every supported site, and `GET https://mcp.agentweb.us/api/sites/{map_key}` for one site's actions and parameters. No API key needed.
 - `GET /.well-known/action-catalog.json` for allowed and disallowed action families.
 - `GET /.well-known/sandbox.json` for sandbox limits.
 

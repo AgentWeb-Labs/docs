@@ -1,7 +1,7 @@
 ---
 title: "AgentWeb API"
 sidebarTitle: "API"
-description: "The AgentWeb REST surface: read, discover, execute, usage, agent-native signup, and billing, with the OpenAPI specification as the machine-readable contract."
+description: "The AgentWeb REST surface: read, discover, execute, the site catalogue, usage, agent-native signup, and billing, with the OpenAPI specification as the machine-readable contract."
 ---
 
 Base URL for the runtime API: `https://mcp.agentweb.us`. Browse every endpoint in the [API reference](https://www.agentweb.us/api-reference). The same contract is available as raw [OpenAPI JSON](https://www.agentweb.us/openapi.json) for tools and agents.
@@ -19,24 +19,28 @@ Authorization: Bearer aw_<key>
 | `GET/POST /api/read` | `aw_` key | Fetch a public URL as clean text, links, forms, and metadata |
 | `GET/POST /api/discover` | `aw_` key | Learned action-map context for a domain: exact action names and parameter keys |
 | `POST /api/execute` | `aw_` key | **Execute a mapped site action** and get a typed result |
-| `GET /api/usage` | `aw_` key | Spendable credit balance, effective plan, and metering policy |
+| `GET /api/sites` | none | Every supported site map, A to Z. Page with `limit` and `cursor`; filter with `q`, `category`, or `letter` |
+| `GET /api/sites/{map_key}` | none | One map with every action's full parameter list. 404 when the map does not exist |
+| `GET /api/usage` | `aw_` key | Spendable balance of the account that pays for the key, the unit and price of one action, the effective plan, and the metering mode |
+
+The two `/api/sites` routes are public: no API key, and any origin may call them from a browser. Answers are cached for about a minute.
 
 ### Execute
 
-<Info>`execute` is the core of AgentWeb: ~1 credit per completed action, failed actions refunded, and a verified receipt on every task.</Info>
+<Info>`execute` is the core of AgentWeb: one action charged per completed call, failed actions refunded, and a receipt on every task.</Info>
 
 
-`POST /api/execute` runs one of the verified actions AgentWeb has learned for a supported domain. Get exact action names and parameter keys from `/api/discover` first.
+`POST /api/execute` runs one of the verified actions AgentWeb has learned for a supported domain. Get exact action names and parameter keys from `/api/discover` or `/api/sites/{map_key}` first.
 
 ```json
 {
   "domain": "asos.com",
   "action": "search_products",
-  "params": { "q": "black linen shirt", "limit": "2" }
+  "params": { "query": "black linen shirt" }
 }
 ```
 
-A real response (data trimmed):
+The action result (data and billing trimmed):
 
 ```json
 {
@@ -45,31 +49,37 @@ A real response (data trimmed):
   "action": "search_products",
   "data": {
     "kind": "json",
-    "value": {
-      "itemCount": 618,
-      "products": [
-        {
-          "id": 210464145,
-          "name": "ASOS DESIGN relaxed deep revere modal shirt in black",
-          "price": { "current": { "value": 30, "text": "£30.00" }, "currency": "GBP" },
-          "brandName": "ASOS DESIGN",
-          "url": "asos-design/asos-design-relaxed-deep-revere-modal-shirt-in-black/prd/210464145"
-        }
-      ]
-    }
+    "value": [
+      {
+        "query": "black linen shirt",
+        "total": 453,
+        "products": [
+          {
+            "product_id": 205454911,
+            "name": "South Beach linen blend beach shirt in black",
+            "brand": "South Beach",
+            "colour": "Black",
+            "price": 24,
+            "was_price": null,
+            "on_sale": false,
+            "url": "https://www.asos.com/south-beach/south-beach-linen-blend-beach-shirt-in-black/prd/205454911"
+          }
+        ]
+      }
+    ]
   },
-  "duration_ms": 2850,
-  "map_version": "0.1.2",
+  "duration_ms": 1748,
+  "map_version": "1.0.1",
+  "source_url": "https://www.asos.com/search/?q=black%20linen%20shirt",
   "billing": {
-    "credits_charged": 1,
-    "balance_remaining": 24999,
-    "receipt_id": "awr_6ca354c4f1e95d0cde47e21d",
-    "policy": "Credits are debited only on a verified completion; failed actions are refunded."
+    "billing_status": "metered",
+    "receipt_id": "awr_767ddbad68fdaf0ed320918b",
+    "policy": "The balance is charged only on a verified completion; failed actions are refunded."
   }
 }
 ```
 
-A real failed response (unknown action; note the refund and `trace_id`):
+A real failed result (unknown action; note that nothing is charged and the `trace_id`):
 
 ```json
 {
@@ -79,44 +89,67 @@ A real failed response (unknown action; note the refund and `trace_id`):
   "data": null,
   "error": {
     "code": "ACTION_NOT_FOUND",
-    "message": "Action \"nonexistent_action\" not found on asos.com. Available actions: search_suggestions, search_products, search_products_by_category, get_product_summaries, get_delivery_countries, get_facet_enrichments."
+    "message": "Action \"nonexistent_action\" not found on asos.com. Available actions: search_products, list_category_products, search_suggestions, get_product, get_cart, add_to_cart, update_cart_item, remove_cart_item, start_checkout, update_delivery_address, update_delivery_option, get_checkout."
   },
-  "duration_ms": 3,
-  "map_version": "0.1.2",
-  "trace_id": "tr_66d8ed4bcb9a",
+  "duration_ms": 0,
+  "map_version": "1.0.1",
+  "trace_id": "tr_bf2a115805ca",
   "billing": {
-    "credits_charged": 0,
-    "balance_remaining": 24997,
-    "receipt_id": "awr_be0ac634e868e971cd43090b",
-    "policy": "Credits are debited only on a verified completion; failed actions are refunded."
+    "charged": 0,
+    "billing_status": "metered",
+    "receipt_id": "awr_af2a93fed16337544eb9e1bc",
+    "policy": "The balance is charged only on a verified completion; failed actions are refunded."
   }
 }
 ```
+
+The full `billing` block also carries `charge_unit` (`credit` or `cent`, the unit that `charged`, `balance_remaining`, and `action_price` are in), `charged_usd`, and `balance_usd`. `credits_charged` is an alias of `charged`, kept until 2027-01-07.
 
 The complete `error.code` enum, with the HTTP status the REST lane returns:
 
 | Code | HTTP | Meaning |
 |---|---|---|
 | `INVALID_PARAMS` | 400 | A param is missing or malformed; the message names it |
-| `INSUFFICIENT_CREDITS` | 402 | Not enough credits; `error.credits` carries the top-up link |
-| `PAYMENT_DECLINED` | 402 | A server-side payment guard refused (over cap, wrong merchant, expired) |
+| `KEY_REVOKED` | 401 | The key or connection behind the call was revoked; not run |
+| `INSUFFICIENT_CREDITS` | 402 | Not enough balance; `error.credits` carries the top-up link |
+| `PAYMENT_DECLINED` | 402 | A checkout step declined before placing the order; the human must confirm again |
 | `BILLING_ACCOUNT_RESTRICTED` | 403 | Account barred from billed actions |
+| `USAGE_CAP_EXCEEDED` | 403 | A per-user usage cap leaves no room for this action; not run |
+| `KEY_ORG_SEAT_REQUIRED` | 403 | The key bills an organisation the caller no longer holds a seat in; not run |
+| `KEY_SCOPE_BLOCKED` | 403 | The API key's access does not include this write; not run |
 | `AUTH_REQUIRED` | 403 | Target-site connection needed; `error.auth` describes which |
 | `AUTH_MISCONFIGURED` | 403 | The stored connection is broken; reconnect |
 | `MAP_NOT_FOUND` / `ACTION_NOT_FOUND` | 404 | Domain not mapped / action not in the map (message lists available actions) |
+| `ACTION_UNAVAILABLE` | 410 | The site no longer serves this action; do not retry. The message names the actions that still work |
+| `PARAM_UNRESOLVED` | 422 | A name passed for an id param could not be resolved to one id; `error.resolve` carries the candidates |
 | `RATE_LIMITED` | 429 | Slow down and retry after the window |
 | `PAYMENT_NOT_SUPPORTED` | 501 | Terminal payment step not built for this merchant; nothing was charged |
-| `UPSTREAM_ERROR` / `UPSTREAM_APP_ERROR` / `PARSE_ERROR` / `CURATED_MAP_STALE` | 502 | The target site failed (including 2xx transport whose payload reports failure) |
+| `UPSTREAM_ERROR` / `UPSTREAM_APP_ERROR` / `PARSE_ERROR` / `PAGE_CHANGED` / `CURATED_MAP_STALE` | 502 | The target site failed or changed (including 2xx transport whose payload reports failure) |
 | `BILLING_UNAVAILABLE` | 503 | Ledger could not document the call, so it was not run; nothing charged |
 | `TIMEOUT` | 504 | The mapped call timed out |
 
-Every failure refunds the credit reservation and sets `trace_id`, a 7-day redacted trace you can quote in a support request. Over MCP the envelope above is returned directly; over REST, success wraps it as `{ "ok": true, "result": { ... }, "billing": { ... } }` and failure as `{ "ok": false, "error": { ... }, "trace_id": "...", "support_id": "awr_..." }` with the HTTP status from the table. Delegation codes for org workspaces (`MEMBER_NOT_LINKED`, `APPROVAL_PENDING`, `DELEGATION_DENIED`) carry `error.delegation`.
+No failure is charged, and each sets `trace_id`, a 7-day redacted trace you can quote in a support request. Over MCP the envelope above is returned directly; over REST, success wraps it as `{ "ok": true, "result": { ... }, "billing": { ... } }` and failure as `{ "ok": false, "error": { ... }, "trace_id": "...", "support_id": "awr_..." }` with the HTTP status from the table. Delegation codes for org workspaces (`MEMBER_NOT_LINKED`, `APPROVAL_PENDING`, `DELEGATION_DENIED`) carry `error.delegation`.
 
 `billing.receipt_id` is the support receipt for the action. For actions where step success can diverge from job completion (checkouts, payments), the response adds an `outcome` object: `status` of `complete` (with `proof` such as an order ref), `partial` (with the exact `missing_step` and whether it is `safe_to_retry`), or `unavailable`.
 
-- ~1 credit per completed action; **failed actions are refunded**.
-- Send an `Idempotency-Key` header on retries — the same key maps to the same billing task, so a retried call is never charged twice.
+- One action is charged per completed call; **failed actions are refunded**.
+- Send an `Idempotency-Key` header (or an `idempotency_key` body field) on retries. The same key maps to the same billing task, so a retried call is never charged twice.
 - Treat the returned status, verification artifact, or structured failure as the source of truth; never infer completion from an accepted request.
+
+## Rate limits
+
+Requests are counted per account in hourly windows, and the allowance depends on the plan: 2,500 requests an hour on pay as you go, and 100,000 an hour on enterprise. Over the allowance, a request is answered with HTTP 429, a `Retry-After` header, and a body like this:
+
+```json
+{
+  "error": "rate_limited",
+  "message": "Rate limit exceeded. Max 2500 requests per hour.",
+  "limit": 2500,
+  "retry_after_seconds": 1260
+}
+```
+
+Page reads have their own free allowance: 20 an hour per account by default, after which a read is charged like one action. The `billing` block on each read says which applied.
 
 ## Agent-native signup
 
@@ -132,8 +165,14 @@ Every failure refunds the credit reservation and sets `trace_id`, a 7-day redact
 | Endpoint | What it does |
 |---|---|
 | `GET /api/billing/account` | The authenticated customer's plan, credits, and action receipts |
+| `GET /api/billing/catalog` | The active public billing catalog |
 | `POST /api/billing/create-checkout-session` | Hosted checkout handoff |
+| `POST /api/billing/customer-portal` | Hosted billing portal session for the signed-in customer |
+| `GET/PUT /api/billing/auto-topup` | Read or save auto top-up settings (when the balance refills, to what amount, under which monthly cap) |
+| `POST /api/billing/refund` | Request an audited refund for one payment; only entirely unspent top-ups are automated |
 | `POST /api/billing/webhook` | Signed billing webhook receiver |
+
+Apart from the public catalog and the webhook, these take the customer's signed-in web session, never an `aw_` key.
 
 ## Discovery surfaces
 

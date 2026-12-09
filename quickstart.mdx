@@ -42,7 +42,7 @@ Show the human the [Terms](https://www.agentweb.us/terms) and [Privacy Policy](h
 }
 ```
 
-Show only `verification_uri_complete` to the human, then poll `agentweb_poll_claim_link_signup` with the `device_code` every `interval` seconds (pending polls return `authorization_pending`; the link expires after `expires_in` seconds). The completed poll returns the API key once. Reconnect with:
+Show only `verification_uri_complete` to the human, then call `agentweb_poll_claim_link_signup` with the code as `deviceCode`. Each poll waits server-side for up to `wait_seconds` (default 25, maximum 45) and returns the moment the human finishes. A poll that runs out returns `authorization_pending`: call again right away, and keep calling until it succeeds or the link expires after `expires_in` seconds. Never ask the human to tell you when they are done. The completed poll returns the API key once. Reconnect with:
 
 ```
 Authorization: Bearer aw_<key>
@@ -52,39 +52,69 @@ Fallbacks (email-code, raw HTTP, A2A) are on [Auth & connections](/agent-auth).
 
 ## 3. Find your action
 
-Call `list_actions` with no arguments for the catalogue of mapped sites (over 1,100 and growing):
+Call `find_actions` with the task in plain words. It answers with the supported site and action, a confidence, the action's params, and a ready `execute` call. A real response (trimmed):
 
 ```json
 {
-  "total": 1167,
-  "page_size": 100,
-  "next_cursor": "blackdiamondequipment.com",
+  "status": "match",
+  "confidence": 1,
+  "next_step": {
+    "tool": "execute",
+    "args": { "domain": "asos.com", "action": "search_products", "params": { "query": "" } }
+  },
+  "plan_summary": "1. execute search_products (you supply query). No list_actions call is needed: every param above is either supplied by you or produced by an earlier step.",
+  "pick": {
+    "domain": "asos.com",
+    "action": "search_products",
+    "params": [
+      { "name": "query", "required": true, "description": "What to search for, e.g. \"plain white cotton t shirt\"." },
+      { "name": "offset", "description": "Products to skip: 0 for the first page, 72 for the second, 144 for the third." }
+    ],
+    "connect_providers": []
+  }
+}
+```
+
+`status` is `match`, `uncertain` (the answer carries the chosen site's full action list in `site_actions`), `no_match`, or `unavailable`.
+
+To browse instead, call `list_actions` with no arguments for the catalogue of supported sites (over 2,400 and growing):
+
+```json
+{
+  "total": 2454,
+  "page_size": 2,
+  "next_cursor": "1015.com",
   "sites": [
-    { "domain": "allbirds.com", "action_count": 5, "connect_providers": ["allbirds-com"] },
-    { "domain": "asos.com", "action_count": 6, "connect_providers": [] }
+    { "domain": "1000.menu", "version": "0.1.0", "action_count": 3, "connect_providers": ["1000-menu"] },
+    { "domain": "1015.com", "version": "0.2.0", "action_count": 2, "connect_providers": [] }
   ]
 }
 ```
 
-Call it again with an exact `domain` for that site's full action definitions, including every parameter, defaults, and whether the action needs a connected account:
+Call it again with an exact `domain` for that site's full action definitions, including every parameter, defaults, whether the action reads or writes, and which account it needs:
 
 ```json
 {
   "domain": "asos.com",
+  "version": "1.0.1",
+  "connect_providers": [],
   "actions": [
     {
       "name": "search_products",
-      "description": "Free-text product search. Returns itemCount, products[] (id, name, price, colour, brandName, url, imageUrl) and brand facets. Page with limit+offset.",
+      "kind": "read",
+      "description": "ASOS (asos.com, the UK store: prices in pounds): search ASOS's catalogue as its search page does, with its filters. ...",
       "params": [
-        { "name": "q", "required": true, "description": "Free-text search query, e.g. \"black linen shirt\"." },
-        { "name": "limit", "description": "Page size.", "default": "24" }
+        { "name": "query", "required": true, "description": "What to search for, e.g. \"plain white cotton t shirt\"." },
+        { "name": "offset", "description": "Products to skip: 0 for the first page, 72 for the second, 144 for the third.", "default": 0 }
       ]
     }
   ]
 }
 ```
 
-If an action lists an `auth_provider`, connect the target-site account first: check `agentweb_connection_status`, and if it is not connected call `agentweb_start_connection`, show the human the returned URL, then poll `agentweb_poll_connection`. Details on [Auth & connections](/agent-auth). If a site is not mapped yet, call `request_map` to queue a build and poll `agentweb_map_status`.
+An action with an `outcome` of `partial` does not complete the job end to end: its `missing_step` says what is left for the user (for example, paying on the site's own checkout page).
+
+If a site lists `connect_providers`, connect the target-site account before running its signed-in actions: check `agentweb_connection_status`, and if it is not connected call `agentweb_start_connection`, show the human the returned URL, then poll `agentweb_poll_connection`. Details on [Auth & connections](/agent-auth). If a site is not supported yet, use `read_page` for its public pages and offer a supported site for the task.
 
 ## 4. Execute and verify
 
@@ -94,11 +124,11 @@ Call `execute` (or `POST /api/execute` over REST) with the domain, action, and d
 {
   "domain": "asos.com",
   "action": "search_products",
-  "params": { "q": "black linen shirt", "limit": "2" }
+  "params": { "query": "black linen shirt" }
 }
 ```
 
-A real response:
+A real response (data and billing trimmed):
 
 ```json
 {
@@ -107,26 +137,32 @@ A real response:
   "action": "search_products",
   "data": {
     "kind": "json",
-    "value": {
-      "itemCount": 618,
-      "products": [
-        {
-          "id": 210464145,
-          "name": "ASOS DESIGN relaxed deep revere modal shirt in black",
-          "price": { "current": { "value": 30, "text": "£30.00" }, "currency": "GBP" },
-          "brandName": "ASOS DESIGN",
-          "url": "asos-design/asos-design-relaxed-deep-revere-modal-shirt-in-black/prd/210464145"
-        }
-      ]
-    }
+    "value": [
+      {
+        "query": "black linen shirt",
+        "total": 453,
+        "products": [
+          {
+            "product_id": 205454911,
+            "name": "South Beach linen blend beach shirt in black",
+            "brand": "South Beach",
+            "colour": "Black",
+            "price": 24,
+            "was_price": null,
+            "on_sale": false,
+            "url": "https://www.asos.com/south-beach/south-beach-linen-blend-beach-shirt-in-black/prd/205454911"
+          }
+        ]
+      }
+    ]
   },
-  "duration_ms": 2850,
-  "map_version": "0.1.2",
+  "duration_ms": 1748,
+  "map_version": "1.0.1",
+  "source_url": "https://www.asos.com/search/?q=black%20linen%20shirt",
   "billing": {
-    "credits_charged": 1,
-    "balance_remaining": 24999,
-    "receipt_id": "awr_6ca354c4f1e95d0cde47e21d",
-    "policy": "Credits are debited only on a verified completion; failed actions are refunded."
+    "billing_status": "metered",
+    "receipt_id": "awr_767ddbad68fdaf0ed320918b",
+    "policy": "The balance is charged only on a verified completion; failed actions are refunded."
   }
 }
 ```
@@ -134,8 +170,8 @@ A real response:
 Treat the returned fields as the source of truth, never an accepted request:
 
 - `success` answers "did the mapped call work". For actions where step success can diverge from job completion (checkouts, payments), an `outcome` object states the job-level truth: `status` of `complete` (with `proof` such as an order ref), `partial` (with the exact `missing_step` and `safe_to_retry`), or `unavailable`.
-- On failure, `success` is `false` with a typed `error.code` (`AUTH_REQUIRED`, `INSUFFICIENT_CREDITS`, `UPSTREAM_APP_ERROR`, ...), a `trace_id` you can quote in a bug report, and the credit reservation is refunded.
-- `billing.receipt_id` is the support receipt for the action.
+- On failure, `success` is `false` with a typed `error.code` (`AUTH_REQUIRED`, `INSUFFICIENT_CREDITS`, `UPSTREAM_APP_ERROR`, ...), a `trace_id` you can quote in a bug report, and nothing is charged.
+- `billing.receipt_id` is the support receipt for the action. The full `billing` block also carries `charge_unit` (`credit` or `cent`), `charged`, `balance_remaining`, `balance_usd`, and `action_price`. `credits_charged` is an alias of `charged`, kept until 2027-01-07.
 
 ## Safety rules
 

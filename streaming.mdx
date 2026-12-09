@@ -10,8 +10,8 @@ AgentWeb's runtime endpoint at `https://mcp.agentweb.us/mcp` uses MCP Streamable
 
 `POST https://mcp.agentweb.us/mcp` follows the MCP Streamable HTTP specification, including standard headers such as `mcp-session-id`, `mcp-protocol-version`, and `Last-Event-ID`. Unauthenticated callers receive one-link onboarding JSON; use `/.well-known/mcp/tools.json` for unauthenticated tool metadata. Tool calls finish with a typed JSON result containing status, verification, receipt, or a structured failure.
 
-Long-running map builds are not streamed: `request_map` returns a request ID, and agents poll `agentweb_map_status` for progress.
+Long-running map builds are not streamed: agents poll `agentweb_map_status` for progress on the sites AgentWeb is building for the account. The sign-in and connection polls (`agentweb_poll_claim_link_signup`, `agentweb_poll_connection`) hold the request server-side for up to 45 seconds and return the moment the human finishes.
 
 ## Error recovery
 
-Structured errors include an error code, human-readable message, and retryability. Rate-limited responses return a `Retry-After` header; agents should honor it and avoid retrying irreversible actions without a fresh `Idempotency-Key` and verification state.
+Structured errors include an error code, human-readable message, and retryability. Requests are counted per account in hourly windows, with the allowance set by the plan. Rate-limited responses return HTTP 429 with a `Retry-After` header and `retry_after_seconds` in the body; agents should honor it and avoid retrying irreversible actions without a fresh `Idempotency-Key` and verification state.
