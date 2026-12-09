@@ -15,7 +15,7 @@ Every live tool, including `read_page` and `discover`, requires an AgentWeb API 
 1. Show the human the [Terms](https://www.agentweb.us/terms) and [Privacy Policy](https://www.agentweb.us/privacy).
 2. Call `agentweb_start_claim_link_signup`.
 3. Show only `verification_uri_complete` to the human.
-4. Poll `agentweb_poll_claim_link_signup` with `deviceCode` while the human signs in.
+4. Call `agentweb_poll_claim_link_signup` with `deviceCode` while the human signs in. Each poll waits server-side for up to `wait_seconds` (default 25, maximum 45) and returns `authorization_pending` when the wait runs out; call again right away until it succeeds.
 5. Store the returned key securely and reconnect with `Authorization: Bearer aw_<key>`.
 
 Email-code tools remain available as a fallback. Do not create an account from an email address alone or expose the returned API key in public logs.
@@ -26,20 +26,28 @@ Email-code tools remain available as a fallback. Do not create an account from a
 Authorization: Bearer aw_<key>
 ```
 
-The one-link flow above is the preferred way to create a key. The completed poll also returns a `welcome_message` and setup command; send `welcome_message` in the original conversation. Raw HTTP fallback: `POST https://mcp.agentweb.us/agent/identity`, then `POST https://mcp.agentweb.us/oauth2/token` with `grant_type=urn:ietf:params:oauth:grant-type:device_code` and `device_code`. Email-only agent signup is not supported. A2A agents call `tasks/create` with `task_type=start_api_key_signup` then `complete_api_key_signup`; raw email-code clients can use `POST /api/register` + `POST /api/verify`.
+The one-link flow above is the preferred way to create a key. The completed poll also returns a `welcome_message` and setup command; send `welcome_message` in the original conversation. Raw HTTP fallback: `POST https://mcp.agentweb.us/agent/identity`, then `POST https://mcp.agentweb.us/oauth2/token` with `grant_type=urn:ietf:params:oauth:grant-type:device_code` and `device_code`. Email-only agent signup is not supported. Raw email-code clients can use `POST /api/register` + `POST /api/verify`.
 
 API keys are scoped to approved Agent Maps. Do not use AgentWeb keys for raw browser control, private account access, or unrestricted payment-provider actions.
 
 ## Connect a target-site account
 
 1. Check whether the selected action requires an external account connection.
-2. Call `agentweb_start_connection` and show the returned URL to the human.
-3. Poll `agentweb_poll_connection` until it reports a final state.
+2. Call `agentweb_start_connection` and write the returned URL into your reply as a plain link. The human cannot see tool results.
+3. Call `agentweb_poll_connection` until it returns `connected=true`. Each poll waits server-side for up to `wait_seconds` (default 25, maximum 45) and returns the moment the human finishes, so never ask them to tell you when they are done. After about 5 minutes of waiting, stop and check in with the human.
 4. Stop if the connection is expired, refused, or attached to the wrong account.
 
 ## Provider connection example
 
 `provider` is always the exact `auth_provider` id an action declares in `list_actions` - for example `ubereats-com` for Uber Eats actions or `allbirds-com` for Allbirds. Never guess a provider or reuse one from a different site. Check `agentweb_connection_status` first; if the provider is not connected, call `agentweb_start_connection`, send the human to the returned `connect_url`, then call `agentweb_poll_connection` until it returns `connected=true`. The same flow covers AgentWeb-managed cookie-backed partners (such as Hermes, tryhermes.dev).
+
+## Disconnect a target-site account
+
+`agentweb_disconnect` permanently deletes the stored sign-in session for one provider. Call it only when the user explicitly asks to disconnect. It does not log the user out of the site itself.
+
+## Workspaces and teammates
+
+A workspace shares one balance across its members. `agentweb_invite_member` emails a colleague a link to join the user's workspace. Only a workspace owner or admin can invite, and only the owner can invite an admin. On an org account, `execute` accepts `on_behalf_of` to run an action with a linked member's own connections; actions that spend money are refused there.
 
 ## Authority is separate
 
@@ -47,13 +55,13 @@ A valid API key or connected browser session shows that access exists. It does n
 
 ## Create checkout session
 
-Connector API keys cannot initiate AgentWeb billing. `POST /api/billing/create-checkout-session` is called only by the customer's signed-in web session, where the Origin, bearer, and Idempotency-Key gates live; requests authorized with an `aw_` key are rejected. From an agent, call the `agentweb_create_checkout_session` MCP tool instead: it returns a handoff URL that signs the customer in and starts hosted checkout. Open that URL in the customer's browser and let checkout finish there.
+Connector API keys cannot initiate AgentWeb billing. `POST /api/billing/create-checkout-session` is called only by the customer's signed-in web session, where the Origin, bearer, and Idempotency-Key gates live; requests authorized with an `aw_` key are rejected. From an agent, call the `agentweb_create_checkout_session` MCP tool instead: it returns a handoff URL that signs the customer in and starts hosted checkout to add credits to the workspace balance. The tool never charges anything itself. Open that URL in the customer's browser and let checkout finish there.
 
 ## Rules
 
 - Public scans require no credentials and do not execute forms or payments.
 - Private execution requires an approved Agent Map and scoped credentials.
-- Balance top-ups are available to any signed-in customer. Enterprise is sales-led: book a demo at [https://agentweb.us/demo](https://agentweb.us/demo).
+- Balance top-ups are available to any signed-in customer. Pricing is custom: to set up a plan, book a demo at [https://agentweb.us/demo](https://agentweb.us/demo).
 - Checkout success does not grant credits until payment webhook verification completes.
 
 ## Credential boundaries

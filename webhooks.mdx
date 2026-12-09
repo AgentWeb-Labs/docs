@@ -8,7 +8,7 @@ AgentWeb uses webhooks and verification artifacts so agents can distinguish a st
 
 ## Webhook endpoints
 
-- `POST /api/billing/webhook` receives payment events. It verifies `webhook-id`, `webhook-signature`, and `webhook-timestamp` against the raw body before applying credits.
+- `POST /api/billing/webhook` receives payment events. It verifies the `Stripe-Signature` header against the raw body before applying credits.
 - `POST /telemetry/agent-event` records public agent attribution events. It does not store raw prompts, payment credentials, or private customer payloads.
 
 ## Agent rules

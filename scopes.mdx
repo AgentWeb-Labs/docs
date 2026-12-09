@@ -8,7 +8,7 @@ AgentWeb permissions are about what a caller can reach with an `aw_` API key, an
 
 ## API key and tool-level auth
 
-Every live tool, including `read_page`, `discover`, `list_actions`, and `execute`, requires an AgentWeb `aw_` API key. Only the signup tools and `agentweb_auth_status` work unauthenticated. The [MCP tool manifest](https://www.agentweb.us/.well-known/mcp/tools.json) declares each tool's `auth` requirement and is the machine-readable source of truth.
+Every live tool, including `read_page`, `discover`, `list_actions`, and `execute`, requires an AgentWeb `aw_` API key. Only the signup tools and `agentweb_auth_status` work unauthenticated. A key whose access does not include a write is refused with `KEY_SCOPE_BLOCKED`, and nothing runs. The [MCP tool manifest](https://www.agentweb.us/.well-known/mcp/tools.json) declares each tool's `auth` requirement and is the machine-readable source of truth.
 
 The public discovery metadata files require no credentials, and do not execute forms or payments.
 

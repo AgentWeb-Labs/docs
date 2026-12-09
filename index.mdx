@@ -8,7 +8,7 @@ AgentWeb connects an existing AI agent to supported web actions through MCP (Mod
 
 ## Does it work on my site?
 
-AgentWeb currently maps over 1,100 sites, each with named, executable actions. Call `list_actions` for the live catalogue (paginated, with per-site action counts), or browse the [mapped-site library](https://www.agentweb.us/sites). Passing an exact domain to `list_actions` returns that site's full action definitions with parameters. If a site is not mapped yet, `request_map` queues a build and `agentweb_map_status` reports progress.
+AgentWeb currently supports over 2,400 sites, each with named, executable actions. Describe the task to `find_actions` and it answers with the site and action that fit. Call `list_actions` for the live catalogue (paginated, with per-site action counts), or browse the [mapped-site library](https://www.agentweb.us/sites). Passing an exact domain to `list_actions` returns that site's full action definitions with parameters. If a site is not supported yet, `read_page` still reads its public pages, and you can [talk to us](https://www.agentweb.us/demo) about a custom action map.
 
 ## Entry point
 
@@ -27,7 +27,9 @@ AgentWeb currently maps over 1,100 sites, each with named, executable actions. C
 ## Execution sequence
 
 1. Authenticate with an `aw_` API key (create one with the one-link sign-in tools).
-2. Read a page or call discovery for the target domain, then list mapped actions.
+2. Call `find_actions` with the task in plain words, or `list_actions` with the exact domain, to get the action and its parameters.
 3. Connect the target-site account if the selected action requires it.
 4. Confirm the inputs and obtain approval for consequential actions.
-5. Execute once and use the structured result to report success, failure, or required intervention.
+5. Call `execute` once and use the structured result to report success, failure, or required intervention.
+
+`run` does steps 2 to 5 in a single call for a task described in plain words. It goes straight through the final step, writes included, so call it only for something the user asked for.
