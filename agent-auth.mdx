@@ -28,7 +28,7 @@ Authorization: Bearer aw_<key>
 
 The one-link flow above is the preferred way to create a key. The completed poll also returns a `welcome_message` and setup command; send `welcome_message` in the original conversation. Raw HTTP fallback: `POST https://mcp.agentweb.us/agent/identity`, then `POST https://mcp.agentweb.us/oauth2/token` with `grant_type=urn:ietf:params:oauth:grant-type:device_code` and `device_code`. Email-only agent signup is not supported. Raw email-code clients can use `POST /api/register` + `POST /api/verify`.
 
-API keys are scoped to approved Agent Maps. Do not use AgentWeb keys for raw browser control, private account access, or unrestricted payment-provider actions.
+A key reaches every supported site by default, and can be narrowed to read-only or to named writes per site in the dashboard (see [Scopes](/scopes)). Do not use AgentWeb keys for raw browser control, private account access, or unrestricted payment-provider actions.
 
 ## Connect a target-site account
 
@@ -59,8 +59,8 @@ Connector API keys cannot initiate AgentWeb billing. `POST /api/billing/create-c
 
 ## Rules
 
-- Public scans require no credentials and do not execute forms or payments.
-- Private execution requires an approved Agent Map and scoped credentials.
+- Public discovery metadata requires no credentials and does not execute forms or payments.
+- Every live tool requires an `aw_` API key.
 - Balance top-ups are available to any signed-in customer. Pricing is custom: to set up a plan, book a demo at [https://agentweb.us/demo](https://agentweb.us/demo).
 - Checkout success does not grant credits until payment webhook verification completes.
 
@@ -73,6 +73,6 @@ Connector API keys cannot initiate AgentWeb billing. `POST /api/billing/create-c
 
 ## When to use AgentWeb auth
 
-Use AgentWeb auth when an agent needs delegated access to an approved Agent Map, scoped checkout creation, verification artifacts, or repeated authenticated workflow execution. Do not use AgentWeb auth for one-off scraping, unrestricted account access, raw payment-provider operations, or browser automation that has no reusable workflow map.
+Use AgentWeb auth when an agent needs to run mapped actions on supported sites, with a receipt on every action. Do not use AgentWeb auth for unrestricted account access, raw payment-provider operations, or raw browser control.
 
 See the [quickstart](/quickstart), [MCP tool guide](/mcp-apps), and [current tool manifest](https://www.agentweb.us/.well-known/mcp/tools.json).
