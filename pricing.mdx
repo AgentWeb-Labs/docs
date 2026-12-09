@@ -4,9 +4,9 @@ sidebarTitle: "Pricing"
 description: "AgentWeb pricing is custom and scoped to your workload. Only completed actions are billed, and failed actions are not charged."
 ---
 
-AgentWeb prices by verified work. One action is one executed step on a website (sending a message, submitting a form, placing an order step), metered in the dashboard as one credit per completed action. Reading pages is free up to 20 reads an hour per account (after that a read counts as an action), your balance is always visible in the dashboard (with per-session receipts on the Usage tab and a warning when you run low), and only work that verifiably completes is billed. Failed tasks are never billed: if AgentWeb fails to complete a task, the retry is on us.
+AgentWeb prices by verified work. One action is one executed step on a website (sending a message, submitting a form, placing an order step), metered as one action per completed call. Reading pages is free up to 20 reads an hour per account (after that a read counts as an action), your balance is always visible in the dashboard (with per-session receipts on the Usage tab and a warning when you run low), and only work that verifiably completes is billed. Failed tasks are never billed: if AgentWeb fails to complete a task, the retry is on us.
 
-REST API calls meter identically: one completed action through POST /api/execute is one credit, exactly as over MCP, with the same refund on failure.
+REST API calls meter identically: one completed call to POST /api/execute is one action, exactly as over MCP, with the same refund on failure.
 
 Creating an account is free, with any email.
 
@@ -28,4 +28,4 @@ Book a demo at https://www.agentweb.us/demo or email support@agentweb.us.
 
 ## Checkout
 
-This page lists no prices. Checkout terms always come from the verified billing catalog inside a signed-in session. Paid credits are granted only after payment webhook signature verification, and API keys held by an agent connection cannot start checkout.
+This page lists no prices. Checkout terms always come from the verified billing catalog inside a signed-in session. A payment is added to the balance only after payment webhook signature verification, and API keys held by an agent connection cannot start checkout.

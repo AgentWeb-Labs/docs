@@ -134,7 +134,7 @@ No failure is charged, and each sets `trace_id`, a 7-day redacted trace you can 
 
 - One action is charged per completed call; **failed actions are refunded**.
 - Send an `Idempotency-Key` header (or an `idempotency_key` body field) on retries. The same key maps to the same billing task, so a retried call is never charged twice.
-- Treat the returned status, verification artifact, or structured failure as the source of truth; never infer completion from an accepted request.
+- Treat the returned result, `outcome`, or structured failure as the source of truth; never infer completion from an accepted request.
 
 ## Rate limits
 

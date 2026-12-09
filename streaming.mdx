@@ -4,7 +4,7 @@ sidebarTitle: "Streaming"
 description: "AgentWeb MCP Streamable HTTP, streaming response, error recovery, retry, and rate-limit behavior for agents."
 ---
 
-AgentWeb's runtime endpoint at `https://mcp.agentweb.us/mcp` uses MCP Streamable HTTP. Public tool metadata is available before authentication; execution requires scoped credentials.
+AgentWeb's runtime endpoint at `https://mcp.agentweb.us/mcp` uses MCP Streamable HTTP. Public tool metadata is available before authentication; execution requires an `aw_` API key.
 
 ## Transport
 
@@ -14,4 +14,4 @@ Long-running map builds are not streamed: agents poll `agentweb_map_status` for 
 
 ## Error recovery
 
-Structured errors include an error code, human-readable message, and retryability. Requests are counted per account in hourly windows, with the allowance set by the plan. Rate-limited responses return HTTP 429 with a `Retry-After` header and `retry_after_seconds` in the body; agents should honor it and avoid retrying irreversible actions without a fresh `Idempotency-Key` and verification state.
+Structured errors include a typed error code and a human-readable message. Requests are counted per account in hourly windows, with the allowance set by the plan. Rate-limited responses return HTTP 429 with a `Retry-After` header and `retry_after_seconds` in the body; agents should honor it and avoid retrying irreversible actions without a fresh `Idempotency-Key` and verification state.
