@@ -5,3 +5,19 @@ nav a[href*="agentweb.us/signup"],
 nav a[href*="agentweb.us/signup"] > * {
   border-radius: 4px !important;
 }
+
+/* Brand font: Open Sans, the same file the main site serves. The theme
+   ignores docs.json's font setting and falls back to Inter, so set it here. */
+@font-face {
+  font-family: "Open Sans";
+  src: url("/fonts/open-sans-var.woff2") format("woff2-variations");
+  font-weight: 300 800;
+  font-style: normal;
+  font-display: swap;
+}
+:root {
+  --font-inter: "Open Sans" !important;
+}
+body {
+  font-family: "Open Sans", system-ui, -apple-system, "Segoe UI", sans-serif !important;
+}
