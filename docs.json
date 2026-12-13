@@ -3,18 +3,18 @@
   "name": "AgentWeb",
   "theme": "luma",
   "logo": {
-    "light": "/logo.svg",
-    "dark": "/logo.svg"
+    "light": "/logo/light.svg",
+    "dark": "/logo/dark.svg"
   },
   "favicon": "https://www.agentweb.us/logo-icon.png",
   "colors": {
-    "primary": "#2CEDA6",
-    "light": "#2CEDA6",
-    "dark": "#2CEDA6"
+    "primary": "#35F0BB",
+    "light": "#35F0BB",
+    "dark": "#35F0BB"
   },
   "background": {
     "color": {
-      "dark": "#05070C",
+      "dark": "#000000",
       "light": "#FBFAF8"
     }
   },
@@ -23,10 +23,10 @@
   },
   "font": {
     "headings": {
-      "family": "Newsreader"
+      "family": "Open Sans"
     },
     "body": {
-      "family": "Geist"
+      "family": "Open Sans"
     }
   },
   "navbar": {

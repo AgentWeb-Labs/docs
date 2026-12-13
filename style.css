@@ -17,13 +17,13 @@ toc-item[data-active-deepest] > a::before {
   pointer-events: none;
 }
 
-/* topbar logo: render smaller than its natural width */
+/* topbar logo: same size as the main site nav */
 #navbar a[href="/"] img,
 #navbar a[href="/"] svg,
 #sidebar a[href="/"] img,
 #sidebar a[href="/"] svg {
-  max-width: 14rem;
-  height: auto;
+  height: 1.75rem;
+  width: auto;
 }
 
 a[nav-tabs-item] {
