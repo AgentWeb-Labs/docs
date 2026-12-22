@@ -16,7 +16,7 @@ AgentWeb exposes website reading, action discovery, account setup, target-site c
 
 ## Find and run actions
 
-Every live tool below requires an AgentWeb `aw_` API key.
+`read_page` and `discover` are public. Listing or executing actions requires an AgentWeb `aw_` API key.
 
 - `find_actions`: describe a task in plain words and get the supported site and action most likely to accomplish it, with a confidence, the action's params, and a ready `execute` call in `next_step`. Read-only. Call it first when the site or action is not already known.
 - `list_actions`: list supported sites and actions. No arguments returns the paginated catalogue; an exact domain returns that site's full action definitions; any other text searches the catalogue by name.
