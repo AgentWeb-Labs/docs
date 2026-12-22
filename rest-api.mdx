@@ -16,8 +16,8 @@ Authorization: Bearer aw_<key>
 
 | Endpoint | Auth | What it does |
 |---|---|---|
-| `GET/POST /api/read` | `aw_` key | Fetch a public URL as clean text, links, forms, and metadata |
-| `GET/POST /api/discover` | `aw_` key | Learned action-map context for a domain: exact action names and parameter keys |
+| `GET/POST /api/read` | none | Fetch a public URL as clean text, links, forms, and metadata |
+| `GET/POST /api/discover` | none | Learned action-map context for a domain: exact action names and parameter keys |
 | `POST /api/execute` | `aw_` key | **Execute a mapped site action** and get a typed result |
 | `GET /api/sites` | none | Every supported site map, A to Z. Page with `limit` and `cursor`; filter with `q`, `category`, or `letter` |
 | `GET /api/sites/{map_key}` | none | One map with every action's full parameter list. 404 when the map does not exist |
