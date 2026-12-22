@@ -8,7 +8,7 @@ AgentWeb authentication proves which AgentWeb account is calling. A target-site 
 
 ## Public access
 
-Every live tool, including `read_page` and `discover`, requires an AgentWeb API key. Only the signup tools (`agentweb_start_claim_link_signup`, `agentweb_poll_claim_link_signup`, `agentweb_start_api_key_signup`, `agentweb_complete_api_key_signup`) and `agentweb_auth_status` work without one. The public discovery metadata files also require no credentials.
+`read_page` and `discover` can be used without an AgentWeb API key. Listing or executing actions requires an API key. The public discovery metadata files also require no credentials.
 
 ## Preferred AgentWeb account flow
 
@@ -60,7 +60,7 @@ Connector API keys cannot initiate AgentWeb billing. `POST /api/billing/create-c
 ## Rules
 
 - Public discovery metadata requires no credentials and does not execute forms or payments.
-- Every live tool requires an `aw_` API key.
+- `read_page` and `discover` are available without an account; listing and execution require an `aw_` API key.
 - Balance top-ups are available to any signed-in customer. New accounts start with 1,000 free actions, then $0.10 per completed action. For premium sites and larger volumes, [book a call](https://cal.com/andreym/agentweb-discovery).
 - Checkout success does not grant credits until payment webhook verification completes.
 
