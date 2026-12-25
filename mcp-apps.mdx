@@ -24,6 +24,7 @@ Every live tool below requires an AgentWeb `aw_` API key.
 - `execute`: the core capability. Run one mapped action and get structured output plus verification state. One action is charged per completed call; failures are refunded. Also available over REST as `POST /api/execute`.
 - `run`: do a whole task in one call. AgentWeb picks the action, runs the prerequisite reads, fills ids from their results, and runs the final step. Each step bills like `execute`. A task that ends in a write (a sent message, a post, an order) is not confirmed first, so call `run` only for something the user asked for.
 - `read_page`: fetch a public URL as clean text, links, forms, and metadata. A spreadsheet, CSV, or PDF comes back as rows or pages in `document`. Free for an hourly allowance of reads per account (20 by default), then charged like one action.
+- `web_search`: search the web and get the best matching pages, with passages from the top ones. Counted together with page reads.
 - `agentweb_map_status`: check progress on the sites AgentWeb is building for your account.
 - `get_usage`: check the balance of the account that pays and what one completed action costs.
 
@@ -31,22 +32,23 @@ Every live tool below requires an AgentWeb `aw_` API key.
 
 ## Account and connection tools
 
-- `agentweb_start_claim_link_signup` and `agentweb_poll_claim_link_signup`: preferred one-link AgentWeb account flow.
+- `agentweb_start_claim_link_signup` and `agentweb_poll_claim_link_signup`: one-link sign-in for a person.
 - `agentweb_start_api_key_signup` and `agentweb_complete_api_key_signup`: email-code fallback.
 - `agentweb_auth_status`: report whether the session is authenticated and, optionally, whether one provider connection is live.
 - `agentweb_connection_status`, `agentweb_start_connection`, and `agentweb_poll_connection`: check and connect the target-site account an action runs as.
 - `agentweb_disconnect`: delete the stored sign-in session for one provider. Call it only when the user explicitly asks to disconnect. It does not log the user out of the site itself.
+- `agentweb_erase_browser`: erase the user's cloud browser and every stored sign-in, disconnecting all of their sites at once. Call it only when the user explicitly asks. It takes `confirm: true` and does not sign the user out on the sites themselves.
 - `agentweb_set_location`: save the user's home city and country for near-me, store, and delivery tasks.
 - `agentweb_invite_member`: invite a colleague to the user's workspace by email. Only a workspace owner or admin can invite, and only the owner can invite an admin.
 - `agentweb_identify` and `agentweb_feedback`: register an email for follow-up, and send feedback, bug reports, or a rating.
 
 ## Billing
 
-- `agentweb_create_checkout_session`: hands the signed-in customer a link to add credits to their workspace balance. It never charges anything itself. New accounts start with 1,000 free actions, then $0.10 per completed action. For premium sites and larger volumes, [book a call](https://cal.com/andreym/agentweb-discovery). Agent-held API keys cannot complete checkout.
+- `agentweb_create_checkout_session`: hands the signed-in customer a link to add credits to their workspace balance. It never charges anything itself. New accounts start with 1,000 free actions, then $0.10 per completed action. For premium sites and larger volumes, [book a call](https://cal.com/andreym/agentweb-discovery). Agent-held API keys cannot complete checkout. For an account an agent created and nobody owns yet, the link needs no sign-in: the user chooses an amount and pays.
 
 ## Action execution flow
 
-1. Use the claim-link flow and reconnect with the returned `aw_` key (only the signup tools and `agentweb_auth_status` work unauthenticated).
+1. Create an account with `POST /agent/signup`, or sign a person in with the claim-link flow, and reconnect with the returned `aw_` key.
 2. Call `find_actions` with the task, or `list_actions` with the exact domain, and select one supported action.
 3. Connect the required target-site account, if any.
 4. Confirm consequential inputs, call `execute` once, and report the returned state.

@@ -18,10 +18,12 @@ Authorization: Bearer aw_<key>
 |---|---|---|
 | `GET/POST /api/read` | `aw_` key | Fetch a public URL as clean text, links, forms, and metadata |
 | `GET/POST /api/discover` | `aw_` key | Learned action-map context for a domain: exact action names and parameter keys |
+| `POST /api/search` | `aw_` key | Search the web (`query`, `site`, `max_results`, `read_pages`): title, URL and snippet for each result, and content for the top ones. Answers 429 with `Retry-After` when the free search limit is reached |
 | `POST /api/execute` | `aw_` key | **Execute a mapped site action** and get a typed result |
 | `GET /api/sites` | none | Every supported site map, A to Z. Page with `limit` and `cursor`; filter with `q`, `category`, or `letter` |
 | `GET /api/sites/{map_key}` | none | One map with every action's full parameter list. 404 when the map does not exist |
 | `GET /api/usage` | `aw_` key | Spendable balance of the account that pays for the key, the unit and price of one action, the effective plan, and the metering mode |
+| `POST /api/checkout` | `aw_` key | Optional `amount_usd` of 25, 50 or 100 (default 25). Returns `checkout_url` to give the user. Never charges anything itself |
 
 The two `/api/sites` routes are public: no API key, and any origin may call them from a browser. Answers are cached for about a minute.
 
@@ -40,7 +42,7 @@ The two `/api/sites` routes are public: no API key, and any origin may call them
 }
 ```
 
-The action result (data and billing trimmed):
+The action result as the MCP `execute` tool returns it (data and billing trimmed):
 
 ```json
 {
@@ -79,7 +81,7 @@ The action result (data and billing trimmed):
 }
 ```
 
-A real failed result (unknown action; note that nothing is charged and the `trace_id`):
+A real failed result from the MCP tool (unknown action; note that nothing is charged and the `trace_id`):
 
 ```json
 {
@@ -103,7 +105,7 @@ A real failed result (unknown action; note that nothing is charged and the `trac
 }
 ```
 
-The full `billing` block also carries `charge_unit` (`credit` or `cent`, the unit that `charged`, `balance_remaining`, and `action_price` are in), `charged_usd`, and `balance_usd`. `credits_charged` is an alias of `charged`, kept until 2027-01-07.
+The `billing` block is what MCP, `/api/read` and `/api/search` return. In full it also carries `charge_unit` (`credit` or `cent`, the unit that `charged`, `balance_remaining`, and `action_price` are in), `charged_usd`, and `balance_usd`. `credits_charged` is an alias of `charged`, kept until 2027-01-07.
 
 The complete `error.code` enum, with the HTTP status the REST lane returns:
 
@@ -113,32 +115,40 @@ The complete `error.code` enum, with the HTTP status the REST lane returns:
 | `KEY_REVOKED` | 401 | The key or connection behind the call was revoked; not run |
 | `INSUFFICIENT_CREDITS` | 402 | Not enough balance; `error.credits` carries the top-up link |
 | `PAYMENT_DECLINED` | 402 | A checkout step declined before placing the order; the human must confirm again |
+| `PAYMENT_APPROVAL_REQUIRED` | 402 | The payment needs the user's approval first |
 | `BILLING_ACCOUNT_RESTRICTED` | 403 | Account barred from billed actions |
 | `USAGE_CAP_EXCEEDED` | 403 | A per-user usage cap leaves no room for this action; not run |
 | `KEY_ORG_SEAT_REQUIRED` | 403 | The key bills an organisation the caller no longer holds a seat in; not run |
 | `KEY_SCOPE_BLOCKED` | 403 | The API key's access does not include this write; not run |
+| `PREMIUM_SITE` | 403 | Access to this site is set up with the AgentWeb team |
+| `DAILY_LIMIT_REACHED` | 403 | The key's daily limit for this write is used up; not run |
 | `AUTH_REQUIRED` | 403 | Target-site connection needed; `error.auth` describes which |
 | `AUTH_MISCONFIGURED` | 403 | The stored connection is broken; reconnect |
 | `MAP_NOT_FOUND` / `ACTION_NOT_FOUND` | 404 | Domain not mapped / action not in the map (message lists available actions) |
+| `IDEMPOTENCY_KEY_REUSED` | 409 | This idempotency key was used before; not run or charged again. `error.idempotency` says what happened to the first call |
 | `ACTION_UNAVAILABLE` | 410 | The site no longer serves this action; do not retry. The message names the actions that still work |
 | `PARAM_UNRESOLVED` | 422 | A name passed for an id param could not be resolved to one id; `error.resolve` carries the candidates |
 | `RATE_LIMITED` | 429 | Slow down and retry after the window |
 | `PAYMENT_NOT_SUPPORTED` | 501 | Terminal payment step not built for this merchant; nothing was charged |
 | `UPSTREAM_ERROR` / `UPSTREAM_APP_ERROR` / `PARSE_ERROR` / `PAGE_CHANGED` / `CURATED_MAP_STALE` | 502 | The target site failed or changed (including 2xx transport whose payload reports failure) |
+| `SESSION_CHALLENGED` | 502 | The site sent the signed-in call to a sign-in or verification page; stop, do not retry |
+| `SITE_LIMIT_REACHED` | 502 | The site's own limit for this kind of request; stop for now |
+| `PAYMENT_BLOCKED` | 502 | The checkout's payment form did not take the payment; the message says whether anything was submitted |
+| `ACCESS_CHECK_UNAVAILABLE` | 503 | The key's access could not be checked; not run |
 | `BILLING_UNAVAILABLE` | 503 | Ledger could not document the call, so it was not run; nothing charged |
 | `TIMEOUT` | 504 | The mapped call timed out |
 
-No failure is charged, and each sets `trace_id`, a 7-day redacted trace you can quote in a support request. Over MCP the envelope above is returned directly; over REST, success wraps it as `{ "ok": true, "result": { ... }, "billing": { ... } }` and failure as `{ "ok": false, "error": { ... }, "trace_id": "...", "support_id": "awr_..." }` with the HTTP status from the table. Delegation codes for org workspaces (`MEMBER_NOT_LINKED`, `APPROVAL_PENDING`, `DELEGATION_DENIED`) carry `error.delegation`.
+No failure is charged, and each sets `trace_id`, a 7-day redacted trace you can quote in a support request. Over MCP the envelope above is returned directly; over REST, success is `{ "ok": true, "result": { ... }, "charge_unit": "cent", "charged": 10, "balance_remaining": 2490, "support_id": "awr_..." }`, with the billing fields next to `result`, and failure is `{ "ok": false, "error": { ... }, "trace_id": "...", "support_id": "awr_..." }` with the HTTP status from the table. Over MCP only, delegation codes for org workspaces (`MEMBER_NOT_LINKED`, `APPROVAL_PENDING`, `DELEGATION_DENIED`) carry `error.delegation`.
 
-`billing.receipt_id` is the support receipt for the action. For actions where step success can diverge from job completion (checkouts, payments), the response adds an `outcome` object: `status` of `complete` (with `proof` such as an order ref), `partial` (with the exact `missing_step` and whether it is `safe_to_retry`), or `unavailable`.
+The support receipt is `support_id` on `POST /api/execute`, and `billing.receipt_id` over MCP and on a metered `/api/read` or `/api/search`. For actions where step success can diverge from job completion (checkouts, payments), the response adds an `outcome` object: `status` of `complete` (with `proof` such as an order ref), `partial` (with the exact `missing_step` and whether it is `safe_to_retry`), or `unavailable`.
 
 - One action is charged per completed call; **failed actions are refunded**.
-- Send an `Idempotency-Key` header (or an `idempotency_key` body field) on retries. The same key maps to the same billing task, so a retried call is never charged twice.
+- Send an `Idempotency-Key` header (or an `idempotency_key` body field) on retries. The same key maps to the same billing task, so a retried call is never charged twice. A key that was already used is not run again: the answer is 409 `IDEMPOTENCY_KEY_REUSED`, and `error.idempotency` says what happened to the first call.
 - Treat the returned result, `outcome`, or structured failure as the source of truth; never infer completion from an accepted request.
 
 ## Rate limits
 
-Requests are counted per account in hourly windows, and the allowance depends on the plan: 2,500 requests an hour on pay as you go, and 100,000 an hour on enterprise. Over the allowance, a request is answered with HTTP 429, a `Retry-After` header, and a body like this:
+Requests are counted per account in hourly windows, and the allowance depends on the plan: 100 requests an hour on the free plan, 2,500 requests an hour on pay as you go, and 100,000 an hour on enterprise. Over the allowance, a request is answered with HTTP 429, a `Retry-After` header, and a body like this:
 
 ```json
 {
@@ -149,12 +159,13 @@ Requests are counted per account in hourly windows, and the allowance depends on
 }
 ```
 
-Page reads have their own free allowance: 20 an hour per account by default, after which a read is charged like one action. The `billing` block on each read says which applied.
+Page reads and web searches share their own free allowance: 20 an hour per account by default, after which each is charged like one action. The `billing` block on each answer says which applied.
 
 ## Agent-native signup
 
 | Endpoint | What it does |
 |---|---|
+| `POST /agent/signup` | Create an account with no human step: no body, no email, no card. Returns the `aw_` key once. One account per network address: a later call answers 409 `account_exists_for_network` |
 | `POST /agent/identity` | Start one-link onboarding: returns a `device_code` and verification URI to show the human |
 | `POST /oauth2/token` | Exchange a connected `device_code` for an `aw_` key (pending devices return `authorization_pending`) |
 | `POST /api/register` | Email-code fallback: sends a verification code, returns a `deviceId` |
