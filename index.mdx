@@ -4,7 +4,7 @@ sidebarTitle: "Overview"
 description: "AgentWeb documentation for connecting an AI agent, discovering supported website actions, authenticating, executing, and verifying results."
 ---
 
-AgentWeb connects an existing AI agent to supported web actions through MCP (Model Context Protocol) and REST API. Every live tool, including `read_page` and `discover`, requires an AgentWeb account and `aw_` API key; account creation runs in-conversation through the one-link sign-in flow. Check the returned status or verification before reporting completion.
+AgentWeb connects an existing AI agent to supported web actions through MCP (Model Context Protocol) and REST API. Every live tool, including `read_page` and `discover`, requires an AgentWeb account and `aw_` API key; a coding agent can create its own account with `POST /agent/signup`, and a person signs in through one link. Check the returned status or verification before reporting completion.
 
 ## Does it work on my site?
 
@@ -26,7 +26,7 @@ AgentWeb currently supports over 2,400 sites, each with named, executable action
 
 ## Execution sequence
 
-1. Authenticate with an `aw_` API key (create one with the one-link sign-in tools).
+1. Authenticate with an `aw_` API key (create one with `POST /agent/signup`, or sign a person in with the one-link tools).
 2. Call `find_actions` with the task in plain words, or `list_actions` with the exact domain, to get the action and its parameters.
 3. Connect the target-site account if the selected action requires it.
 4. Confirm the inputs and obtain approval for consequential actions.

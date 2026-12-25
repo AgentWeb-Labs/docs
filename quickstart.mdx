@@ -6,7 +6,7 @@ description: "Connect AgentWeb through MCP, discover supported website actions, 
 
 Connect AgentWeb to the AI agent you already use, find a mapped action, and call `execute`. Executing mapped actions through `execute` (MCP) or `POST /api/execute` (REST) is the core capability. Four steps.
 
-<Note>Every live tool, including `read_page` and `discover`, requires an AgentWeb `aw_` API key. Only the signup tools and `agentweb_auth_status` work anonymously.</Note>
+<Note>Every live tool, including `read_page` and `discover`, requires an AgentWeb `aw_` API key. Only the signup tools, `POST /agent/signup` and `agentweb_auth_status` work anonymously.</Note>
 
 ## 1. Add the MCP server
 
@@ -25,7 +25,19 @@ url = "https://mcp.agentweb.us/mcp"
 
 Cursor and Windsurf: add `https://mcp.agentweb.us/mcp` as a remote MCP server by URL (Streamable HTTP; no catalog entry needed). Any other MCP client takes the same URL. Per-client steps: [install.md](https://www.agentweb.us/install.md).
 
-## 2. Sign in
+## 2. Get an account
+
+If the user already has an AgentWeb account, use the one-link sign-in below, so their balance, price and connected sites come with them.
+
+Otherwise a coding agent can create an account itself, with no email, card or browser:
+
+```
+curl -X POST https://mcp.agentweb.us/agent/signup
+```
+
+The answer returns the `aw_` key once, along with how to call AgentWeb straight away (`use_now`), the MCP entry for each client (`add_mcp`), and a `message_for_user` to pass on. Save the key and never print it. One account can be created per network address: a later call answers 409 `account_exists_for_network`.
+
+### One-link sign-in
 
 Show the human the [Terms](https://www.agentweb.us/terms) and [Privacy Policy](https://www.agentweb.us/privacy), then call `agentweb_start_claim_link_signup`. A real response (trimmed):
 
@@ -118,7 +130,7 @@ If a site lists `connect_providers`, connect the target-site account before runn
 
 ## 4. Execute and verify
 
-Call `execute` (or `POST /api/execute` over REST) with the domain, action, and declared params. Over REST, an optional `Idempotency-Key` header (or `idempotency_key` field) maps retries to the same billing task so a retried call is never charged twice:
+Call `execute` (or `POST /api/execute` over REST) with the domain, action, and declared params. Over REST, an optional `Idempotency-Key` header (or `idempotency_key` field) maps retries to the same billing task, so a retried call is never run or charged twice: a key that was already used answers 409 `IDEMPOTENCY_KEY_REUSED`.
 
 ```json
 {
@@ -128,7 +140,7 @@ Call `execute` (or `POST /api/execute` over REST) with the domain, action, and d
 }
 ```
 
-A real response (data and billing trimmed):
+A real response from the MCP tool (data and billing trimmed). Over REST the billing fields sit next to `result` instead: see the [API page](/rest-api#execute).
 
 ```json
 {

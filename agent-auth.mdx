@@ -8,9 +8,23 @@ AgentWeb authentication proves which AgentWeb account is calling. A target-site 
 
 ## Public access
 
-Every live tool, including `read_page` and `discover`, requires an AgentWeb API key. Only the signup tools (`agentweb_start_claim_link_signup`, `agentweb_poll_claim_link_signup`, `agentweb_start_api_key_signup`, `agentweb_complete_api_key_signup`) and `agentweb_auth_status` work without one. The public discovery metadata files also require no credentials.
+Every live tool, including `read_page` and `discover`, requires an AgentWeb API key. Only `POST /agent/signup`, the signup tools (`agentweb_start_claim_link_signup`, `agentweb_poll_claim_link_signup`, `agentweb_start_api_key_signup`, `agentweb_complete_api_key_signup`) and `agentweb_auth_status` work without one. The public discovery metadata files also require no credentials.
 
-## Preferred AgentWeb account flow
+## Create an account as an agent
+
+If the user already has an AgentWeb account, use the one-link sign-in below, so their balance, price and connected sites come with them.
+
+Otherwise a coding agent can create an account itself, with no email, card or browser:
+
+```
+curl -X POST https://mcp.agentweb.us/agent/signup
+```
+
+The answer returns the `aw_` key once, along with how to call AgentWeb straight away (`use_now`), the MCP entry for each client (`add_mcp`), and a `message_for_user` to pass on. Save the key and never print it. One account can be created per network address: a later call answers 409 `account_exists_for_network`.
+
+## Sign in a person
+
+Use this for a customer who already has an account, or for a person who wants their own login.
 
 1. Show the human the [Terms](https://www.agentweb.us/terms) and [Privacy Policy](https://www.agentweb.us/privacy).
 2. Call `agentweb_start_claim_link_signup`.
@@ -26,7 +40,7 @@ Email-code tools remain available as a fallback. Do not create an account from a
 Authorization: Bearer aw_<key>
 ```
 
-The one-link flow above is the preferred way to create a key. The completed poll also returns a `welcome_message` and setup command; send `welcome_message` in the original conversation. Raw HTTP fallback: `POST https://mcp.agentweb.us/agent/identity`, then `POST https://mcp.agentweb.us/oauth2/token` with `grant_type=urn:ietf:params:oauth:grant-type:device_code` and `device_code`. Email-only agent signup is not supported. Raw email-code clients can use `POST /api/register` + `POST /api/verify`.
+The completed one-link poll returns the key together with a `welcome_message` and setup command. Send `welcome_message` in the original conversation. Raw HTTP fallback: `POST https://mcp.agentweb.us/agent/identity`, then `POST https://mcp.agentweb.us/oauth2/token` with `grant_type=urn:ietf:params:oauth:grant-type:device_code` and `device_code`. Email-only agent signup is not supported. Raw email-code clients can use `POST /api/register` + `POST /api/verify`.
 
 A key reaches every supported site by default, and can be narrowed to read-only or to named writes per site in the dashboard (see [Scopes](/scopes)). Do not use AgentWeb keys for raw browser control, private account access, or unrestricted payment-provider actions.
 
@@ -43,7 +57,7 @@ A key reaches every supported site by default, and can be narrowed to read-only 
 
 ## Disconnect a target-site account
 
-`agentweb_disconnect` permanently deletes the stored sign-in session for one provider. Call it only when the user explicitly asks to disconnect. It does not log the user out of the site itself.
+`agentweb_disconnect` permanently deletes the stored sign-in session for one provider. Call it only when the user explicitly asks to disconnect. It does not log the user out of the site itself. To remove every connected site at once, `agentweb_erase_browser` erases the cloud browser and all stored sign-ins; the AgentWeb account stays.
 
 ## Workspaces and teammates
 
@@ -55,7 +69,9 @@ A valid API key or connected browser session shows that access exists. It does n
 
 ## Create checkout session
 
-Connector API keys cannot initiate AgentWeb billing. `POST /api/billing/create-checkout-session` is called only by the customer's signed-in web session, where the Origin, bearer, and Idempotency-Key gates live; requests authorized with an `aw_` key are rejected. From an agent, call the `agentweb_create_checkout_session` MCP tool instead: it returns a handoff URL that signs the customer in and starts hosted checkout to add credits to the workspace balance. The tool never charges anything itself. Open that URL in the customer's browser and let checkout finish there.
+Connector API keys cannot initiate AgentWeb billing. `POST /api/billing/create-checkout-session` is called only by the customer's signed-in web session, where the Origin, bearer, and Idempotency-Key gates live; requests authorized with an `aw_` key are rejected. From an agent, call the `agentweb_create_checkout_session` MCP tool instead: it returns a handoff URL that signs the customer in and starts hosted checkout to add credits to the workspace balance. The tool never charges anything itself. Open that URL in the customer's browser and let checkout finish there. Over REST, `POST /api/checkout` returns the same kind of link.
+
+For an account an agent created and nobody owns yet, the link needs no sign-in: the user chooses an amount, enters their email and pays on Stripe, and AgentWeb emails that address a link to take ownership of the account. The agent's key keeps working.
 
 ## Rules
 
